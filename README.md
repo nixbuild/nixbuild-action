@@ -80,7 +80,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: nixbuild/nix-quick-install-action@v35
+      - uses: nixbuild/nix-quick-install-action@v36
       - uses: nixbuild/nixbuild-action@v27
         with:
           nixbuild_token: ${{ secrets.nixbuild_token }}
@@ -237,7 +237,7 @@ working example.
 | `fail_fast`              | boolean |           `false`           | Cancel remaining builds as soon as any build fails.                              |
 | `ignore_build_failures`  | boolean |           `false`           | Don't fail the workflow on build errors, allowing downstream inspection.         |
 | `generate_build_summary` | boolean |           `true`            | Generate a GitHub Actions step summary table for all builds.                     |
-| `nix_version`            | string  |         `'2.34.7'`          | Version of Nix to install via `nix-quick-install-action`.                        |
+| `nix_version`            | string  |         `'2.34.9'`          | Version of Nix to install via `nix-quick-install-action`.                        |
 | `nix_conf`               | string  |            `''`             | Extra Nix configuration appended to `nix.conf`.                                  |
 | `nix_args`               | string  |            `''`             | Extra command-line arguments passed to `nix flake show` and `nix build`.         |
 | `runs_on`                | string  |      `'ubuntu-24.04'`       | Runner platform for evaluation and build jobs.                                   |
@@ -278,7 +278,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install Nix
-        uses: nixbuild/nix-quick-install-action@v35
+        uses: nixbuild/nix-quick-install-action@v36
 
       - name: Setup nixbuild.net
         uses: nixbuild/nixbuild-action@v27
@@ -381,7 +381,7 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
-      - uses: nixbuild/nix-quick-install-action@v35
+      - uses: nixbuild/nix-quick-install-action@v36
       - uses: nixbuild/nixbuild-action@v27
         with:
           nixbuild_token: ${{ secrets.nixbuild_token }}

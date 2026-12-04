@@ -16,7 +16,7 @@ jobs:
       - test-build
     steps:
       - uses: actions/checkout@v7
-      - uses: nixbuild/nix-quick-install-action@v35
+      - uses: nixbuild/nix-quick-install-action@v36
         with:
           nix_conf: experimental-features = nix-command flakes
       - uses: ./
@@ -44,7 +44,7 @@ jobs:
         system: [ x86_64-linux ]
     steps:
       - uses: actions/checkout@v7
-      - uses: nixbuild/nix-quick-install-action@v35
+      - uses: nixbuild/nix-quick-install-action@v36
         with:
           nix_conf: experimental-features = nix-command flakes
       - uses: ./
@@ -75,20 +75,20 @@ jobs:
           - ubuntu-24.04-arm
           - macos-15
         nix_version:
-          - 2.34.7
+          - 2.34.9
           - 2.33.6
           - 2.32.8
-          - 2.31.5
-          - 2.30.5
+          - 2.31.6
+          - 2.30.6
           - 2.29.4
-          - 2.28.7
+          - 2.28.8
           - 2.3.18
         exclude:
           - os: ubuntu-24.04-arm
             nix_version: 2.3.18
     steps:
       - uses: actions/checkout@v7
-      - uses: nixbuild/nix-quick-install-action@v35
+      - uses: nixbuild/nix-quick-install-action@v36
         with:
           nix_version: ${{ matrix.nix_version }}
       - uses: ./
@@ -109,7 +109,7 @@ jobs:
           - macos-15
     steps:
       - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@v30
+      - uses: cachix/install-nix-action@v32
       - uses: ./
         with:
           nixbuild_token: ${{ secrets.nixbuild_token }}
