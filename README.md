@@ -1,155 +1,82 @@
 # nixbuild.net Action
 
-This GitHub Action sets up [Nix](https://nixos.org/nix/) to use the
-[nixbuild.net](https://nixbuild.net) service. It supports all Linux and MacOS
-GitHub platforms. From either of those platforms, it can run **x86_64-linux**
-and **aarch64-linux** Nix builds.
+This repository provides GitHub Actions support for
+[nixbuild.net](https://nixbuild.net). nixbuild.net only supports Linux builds:
+**x86_64-linux**, **aarch64-linux**, **i686-linux**, and **armv7l-linux**.
+Use Linux GitHub runners (e.g. `ubuntu-latest` or `ubuntu-24.04`).
 
-You need a [nixbuild.net](https://nixbuild.net) account to make use of this
-action.
+> [!NOTE]
+> This action and the reusable workflow are a starting point, not the
+> limit of what nixbuild.net can do. nixbuild.net is a general-purpose remote
+> Nix build service usable from any CI system, developer workstations, or custom
+> scripts. Treat the files in this repository as inspiration and adapt them to
+> your needs.
 
-The configuration needed for this action is simple &ndash; you only need to
-specify the SSH key used to authenticate your nixbuild.net account. You will
-then automatically reap the benefits that nixbuild.net provides:
+---
 
-* Instead of having all Nix builds for a single GitHub job share the same two
-  vCPUs, _each_ Nix build will get [up to 16 vCPUs](https://blog.nixbuild.net/posts/2020-06-25-automatic-resource-optimization.html).
-  It doesn't matter how many concurrent Nix builds a job triggers, nixbuild.net
-  will scale up automatically to avoid any slowdown.
+## Quickstart
 
-* All Nix builds triggered from your nixbuild.net account can share their build
-  results with each other. So, if you have multiple workflows triggering the
-  same builds, each derivation will only be built once on nixbuild.net.  This
-  works automatically, there is no need for configuring any binary caches, and
-  you save time by not having to upload build results.
+Get your Nix builds running on nixbuild.net in three steps:
 
-* Build result sharing also works outside GitHub Actions. You can use
-  nixbuild.net from your development machine so that builds already performed
-  by your GitHub workflows become available locally, or the other way around.
-  Again, no extra configuration or binary caches are needed for this, just a
-  [nixbuild.net account](https://docs.nixbuild.net/getting-started/)
+### Step 1: Create an Auth Token & Add Secret
 
-* Builds that run on nixbuild.net work just as ordinary Nix builds, so you can
-  still do whatever you want with the build results, like uploading to a
-  separate binary cache.
+1. If you don't already have one, register for a free account at
+   [nixbuild.net](https://nixbuild.net/#register) (every account includes free
+   build hours).
+2. Generate an auth token:
+   - **Web UI:** Go to
+     [nixbuild.net/settings/tokens](https://nixbuild.net/settings/tokens) and
+     create a token with `build:read`, `build:write`, `store:read`, and
+     `store:write` permissions.
+   - **Or via the nixbuild.net shell:**
+     ```bash
+     $ ssh eu.nixbuild.net
+     nixbuild.net> tokens create --name github-actions -p build:read -p build:write -p store:read -p store:write
+     ```
+     Tokens expire after 30 days by default. Add `--ttl-seconds <n>` to set a
+     different expiration time (see `tokens create --help`).
+3. Add the generated token as a secret named `nixbuild_token` in your GitHub
+   repository (**Settings** > **Secrets and variables** > **Actions** > **New repository secret**).
 
-See the nixbuild.net [FAQ](https://nixbuild.net/#faq) for more information
-about the nixbuild.net service.
+### Step 2: Add Workflow to Your Repository
 
-If you run into any problems using this action, or have feedback to share,
-please open an issue on this repository or drop an email to
-[support@nixbuild.net](mailto:support@nixbuild.net).
+Choose the integration method that best matches your project and paste the
+snippet into `.github/workflows/ci.yml`:
 
+#### Method 1: Reusable CI Workflow (Recommended for Flakes)
 
-## Usage
-
-This repository offers two different ways of running Nix builds with
-nixbuild.net. You can use this repository as a normal GitHub Action, which lets
-you use Nix in any way you like inside your workflow while all builds that Nix
-runs are automatically offloaded to nixbuild.net. You need to install Nix in
-some way (we'll get to this below), and then explicitly call `nix build` or
-similar inside your workflow.
-
-An even more convenient way is by using the [CI
-Workflow](.github/workflows/ci-workflow.yml), which is a [reusable
-workflow](https://docs.github.com/en/actions/using-workflows/reusing-workflows).
-This workflow installs Nix, checks out your repository and evaluates a
-`flake.nix` file found in it. It then automatically builds the derivations
-found in `checks` or `packages` (or both). You can configure exactly which
-derivations that should be built; by default all derivations in `checks` are
-built. The individual derivations will be built by separate (concurrent) GitHub
-Jobs which will give you a very nice overview over successful and failed builds
-on GitHub's workflow result page. Care has been taken to run your builds in the
-[most
-performant](https://blog.nixbuild.net/posts/2022-03-16-lightning-fast-ci-with-nixbuild-net.html)
-way possible.
-
-If your project has a `flake.nix` file and you simply want to build your checks
-or packages, we highly recommend you to use the CI Workflow. If you don't use
-flakes or have more complex needs when it comes to evaluating and building
-Nix expressions, use `nixbuild-action`.
-
-### Prerequisites
-
-1. Register for a [nixbuild.net account](https://nixbuild.net/#register).
-   Every account includes free build hours, so you can try out this action
-   without paying for anything.
-
-2. Generate an [auth token](https://docs.nixbuild.net/access-control/#using-auth-tokens)
-   using the nixbuild.net shell:
-
-   ```
-   $ ssh eu.nixbuild.net shell
-   nixbuild.net> tokens create -p build:read -p build:write -p store:read -p store:write
-   ```
-
-   You can also provide a `--ttl-seconds` option to specify the token's expiration time.
-   If you leave it out, the token will be valid for 1000 days.
-
-3. Store your token as a [GitHub Secret](https://docs.github.com/en/actions/reference/encrypted-secrets)
-
-4. Configure `nixbuild-action` to use the auth token secret like this:
-
-   ```yaml
-   uses: nixbuild/nixbuild-action@v27
-   with:
-     nixbuild_token: ${{ secrets.nixbuild_token }}
-   ```
-
-
-### Using the CI workflow
-
-Call the reusable workflow like this:
+Zero boilerplate: automatically discovers `checks` and `packages` from
+`flake.nix` and builds each derivation in parallel.
 
 ```yaml
-name: Examples
-on: push
+name: Build
+on:
+  pull_request:
+  push:
+
 jobs:
-  checks:
+  build:
     uses: nixbuild/nixbuild-action/.github/workflows/ci-workflow.yml@v27
     secrets:
       nixbuild_token: ${{ secrets.nixbuild_token }}
+    # Optional: build both checks and packages (defaults to checks)
+    with:
+      filter_builds: '.top_attr == "checks" or .top_attr == "packages"'
 ```
 
-You can configure the location of your `flake.nix` file, filter which
-derivations to build, set nixbuild.net [settings](./#nixbuildnet-settings) and
-more. Look at the [workflow definition](.github/workflows/ci-workflow.yml#L36)
-to see how.
+#### Method 2: Standard Action Setup (Best for Custom Workflows)
 
-There is an [example workflow](.github/workflows/ci-example.yml) that uses the
-CI workflow. You can see how the workflow runs look in the GitHub Actions UI
-[here](https://github.com/nixbuild/nixbuild-action/actions/workflows/ci-example.yml).
-
-The reusable CI workflow provides
-[outputs](.github/workflows/ci-workflow.yml#L20) that lets you
-[process](.github/workflows/ci-example.yml#L50) build results in a subsequent
-job.
-
-All build logs are automatically stored as workflow artifacts so you can
-download them if needed. You can also see the build logs in the GitHub Actions
-console UI.
-
-### Using `nixbuild-action`
-
-1. Install Nix with either
-   [nixbuild/nix-quick-install-action](https://github.com/marketplace/actions/nix-quick-install)
-   or [cachix/install-nix-action](https://github.com/marketplace/actions/install-nix).
-
-2. Use `nixbuild/nixbuild-action` in your workflows. You don't need to configure
-   anything else than your SSH key.
-
-Now you can use Nix as you would normally do. `nixbuild-action` configures
-nixbuild.net as a [remote
-builder](https://docs.nixbuild.net/remote-builds/#using-remote-builders), which
-means all builds will automatically be sent to nixbuild.net.
-
-Here is a complete minimal workflow example:
+Best for non-Flake projects, running custom Nix commands, or multi-step CI
+pipelines.
 
 ```yaml
-name: Examples
-on: push
+name: Build
+on:
+  pull_request:
+  push:
+
 jobs:
-  minimal:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -157,148 +84,401 @@ jobs:
       - uses: nixbuild/nixbuild-action@v27
         with:
           nixbuild_token: ${{ secrets.nixbuild_token }}
-      - run: nix-build ...
+          generate_summary_for: "job"
+      - run: nix build
 ```
 
-#### Remote Store Building
+### Step 3: Push & Enjoy Faster Builds
 
-For optimal build performance, especially on ephemeral instances like the GHA
-runners, you should look into how to use [remote store
-building](https://docs.nixbuild.net/remote-builds/#using-remote-stores).
+Commit and push your workflow file. nixbuild.net automatically provisions
+dedicated resources for each build and shares cached build artifacts and results
+across all workflows and local machines.
 
-In short, remote store building avoids having build inputs being downloaded to
-the local machine (the GHA runner in this case). It also lets nixbuild.net make
-more decisions on how the builds are scheduled.
+---
 
-There are a few issues around remote store building (both in Nix and in
-nixbuild.net), which is why `nixbuild-action` doesn't default to it. However,
-the [CI Workflow](/#using-the-ci-workflow) is using it successfully to get the
-best build performance. If you want to try it out, you should use the following
-options when invoking Nix:
+## Which Method Should I Choose?
 
-```
-nix build \
-  --print-build-logs \
-  --builders "" \
-  --max-jobs 2 \
-  --eval-store auto \
-  --store ssh-ng://eu.nixbuild.net \
-  ...
-```
+| Feature             | Method 1: Reusable CI Workflow                                | Method 2: Standard Action                                |
+| :------------------ | :------------------------------------------------------------ | :------------------------------------------------------- |
+| **Best suited for** | Nix Flakes projects                                           | Custom pipelines, non-Flake Nix, arbitrary commands      |
+| **Job structure**   | Discovers derivations and builds them in parallel matrix jobs | Runs in your existing GitHub runner job                  |
+| **Setup effort**    | Minimal (single `uses` declaration)                           | Requires Nix installation step                           |
+| **Build logs**      | Automatically captured and uploaded as artifacts              | Streamed directly into runner job console                |
+| **Build summary**   | Generated automatically                                       | Configurable via `generate_summary_for`                  |
+| **Reference**       | [Reusable Workflow Guide](#method-1-reusable-ci-workflow)     | [Standard Action Guide](#method-2-standard-action-setup) |
 
-The above options works around issues with
-[IFD](https://docs.nixbuild.net/remote-builds/#ifd-builds-import-from-derivation)
-and missing build logs. Remote store building with nixbuild.net is only
-possible using `nix build`, not `nix-build`, and you need to make sure you
-specify the store URI using `ssh-ng://`, not `ssh://`.
+---
 
-When using remote store building, the final build result is not automatically
-downloaded to the GHA runner (it will only exist in the remote store in
-nixbuild.net). Often, you are mostly interested in seeing if the build succeeds
-or not, so this is not an issue. However, if you actually need to use the build
-result in your workflow you need to [explicitly fetch
-it](https://docs.nixbuild.net/remote-builds/#retrieving-build-output-from-remote-stores).
+## Why nixbuild.net?
 
-You might see Nix output `don't know how to build these paths` when starting
-a remote store build. You can ignore that output, as it doesn't mean anything is
-wrong. There is an open Nix [issue](https://github.com/NixOS/nix/issues/8052)
-about this.
+Configuring this action requires only your auth token. You immediately get the
+advantages of the nixbuild.net service:
 
+- Instead of all Nix derivations sharing the
+  GitHub runner's 2 vCPUs, nixbuild.net will allocate isolated vCPUs for every
+  individual derivation it builds. When doing that, past resource usage of
+  similar derivations will be taken into account. This means a simple text-file
+  build will probably be allocated a single vCPU, while a highly parallelizable
+  build, like the Linux kernel, may get 16 vCPUs or more.
 
-### Generating Build Summaries
+- **Zero-config shared caching:** All builds run under your nixbuild.net account
+  automatically share build artifacts. Each derivation is built only once across
+  any branch, PR, or workflow run, without needing to configure or pay for
+  separate binary caches. This means that if you have multiple GitHub
+  Action workflows triggering builds of the same derivations, nixbuild.net will
+  de-duplicate them, avoiding to run multiple identical builds at the same time.
+  When the build is done, all your workflows will receive the same build result.
 
-`nixbuild-action` can generate a summary of all builds that ran on nixbuild.net,
-including information on how much CPU time that was consumed. You can generate
-summaries for an individual job, or for the complete workflow. To generate a
-summary for the job that uses `nixbuild-action`, configure it like this:
+- **Local dev machine sharing:** You can connect your local development machine
+  to nixbuild.net. Derivations built by CI become instantly available locally,
+  and local builds are reused in CI. See
+  [nixbuild.net getting started](https://docs.nixbuild.net/getting-started/).
+
+- **Native multi-architecture builds:** Effortlessly build for `aarch64-linux`
+  and `x86_64-linux` directly from standard x86_64 GitHub runners, without slow
+  emulation.
+
+- **Full Nix compatibility:** Builds work like ordinary Nix builds. You can
+  still publish to external binary caches or inspect store paths as needed.
+
+See the [nixbuild.net FAQ](https://nixbuild.net/#faq) for more details on the
+service.
+
+---
+
+## Method 1: Reusable CI Workflow
+
+The [CI Workflow](.github/workflows/ci-workflow.yml) is a GitHub
+[reusable workflow](https://docs.github.com/en/actions/using-workflows/reusing-workflows).
+It checks out your repository, installs Nix, evaluates your `flake.nix`, and
+executes builds in parallel GitHub jobs on nixbuild.net using
+[remote store building](https://docs.nixbuild.net/remote-builds/#using-remote-stores).
+
+### Minimal Example
 
 ```yaml
-- uses: nixbuild/nixbuild-action@v27
-  with:
-    nixbuild_token: ${{ secrets.nixbuild_token }}
-    generate_summary_for: 'job'
+name: CI
+on: [push, pull_request]
+
+jobs:
+  tests:
+    uses: nixbuild/nixbuild-action/.github/workflows/ci-workflow.yml@v27
+    secrets:
+      nixbuild_token: ${{ secrets.nixbuild_token }}
 ```
 
-To generate a summary for all builds that was executed during a complete
-workflow, add a job that runs on the very end of the workflow, and configure
-it like this:
+### Filtering and Customizing Builds
+
+You can control which flake derivations are built using expressions. During
+evaluation, each derivation exposes:
+
+- `.top_attr`: Top-level attribute name (`"checks"` or `"packages"`)
+- `.system`: Target system string (e.g. `"x86_64-linux"`, `"aarch64-linux"`)
+- `.attr`: Attribute name in your flake (e.g. `"my-package"`, `"unit-tests"`)
+- `.name`: Derivation package name
 
 ```yaml
-- uses: nixbuild/nixbuild-action@v27
-  with:
-    nixbuild_token: ${{ secrets.nixbuild_token }}
-    generate_summary_for: 'workflow'
+jobs:
+  build:
+    uses: nixbuild/nixbuild-action/.github/workflows/ci-workflow.yml@v27
+    secrets:
+      nixbuild_token: ${{ secrets.nixbuild_token }}
+    with:
+      # Build all checks, plus x86_64 packages
+      filter_builds: >-
+        .top_attr == "checks" or
+        (.top_attr == "packages" and .system == "x86_64-linux")
+      # Customize job labels in the GitHub Actions UI
+      label_builds: '"\(.attr) [\(.system)]"'
 ```
 
-The build summaries look like this:
+### Inspecting Build Results in Downstream Jobs
+
+Set `ignore_build_failures: true` to prevent the workflow from immediately
+halting on a build error. Downstream jobs can then inspect the `results` output:
+
+```yaml
+jobs:
+  checks:
+    uses: nixbuild/nixbuild-action/.github/workflows/ci-workflow.yml@v27
+    secrets:
+      nixbuild_token: ${{ secrets.nixbuild_token }}
+    with:
+      ignore_build_failures: true
+
+  report:
+    runs-on: ubuntu-latest
+    needs: checks
+    steps:
+      - name: Process results JSON
+        run: echo '${{ needs.checks.outputs.results }}' | jq .
+```
+
+See [examples/using-the-ci-workflow/](examples/using-the-ci-workflow/) and
+[.github/workflows/ci-example.yml](.github/workflows/ci-example.yml) for a live
+working example.
+
+### CI Workflow Reference
+
+#### Secrets
+
+| Secret                | Required | Description                                                                    |
+| :-------------------- | :------: | :----------------------------------------------------------------------------- |
+| `nixbuild_token`      | **Yes**  | Auth token for nixbuild.net with `build` and `store` read/write permissions.   |
+| `github_access_token` |    No    | GitHub personal access token passed to Nix when fetching private repositories. |
+
+#### Inputs
+
+| Input                    |  Type   |           Default           | Description                                                                      |
+| :----------------------- | :-----: | :-------------------------: | :------------------------------------------------------------------------------- |
+| `flake`                  | string  |            `'.'`            | Flake directory or URI to evaluate (e.g. `./my-subfolder`).                      |
+| `filter_builds`          | string  |  `'.top_attr == "checks"'`  | Boolean expression to select derivations for building.                           |
+| `label_builds`           | string  | `'"\(.attr) [\(.system)]"'` | String expression defining the job label shown in the UI.                        |
+| `fail_fast`              | boolean |           `false`           | Cancel remaining builds as soon as any build fails.                              |
+| `ignore_build_failures`  | boolean |           `false`           | Don't fail the workflow on build errors, allowing downstream inspection.         |
+| `generate_build_summary` | boolean |           `true`            | Generate a GitHub Actions step summary table for all builds.                     |
+| `nix_version`            | string  |         `'2.34.7'`          | Version of Nix to install via `nix-quick-install-action`.                        |
+| `nix_conf`               | string  |            `''`             | Extra Nix configuration appended to `nix.conf`.                                  |
+| `nix_args`               | string  |            `''`             | Extra command-line arguments passed to `nix flake show` and `nix build`.         |
+| `runs_on`                | string  |      `'ubuntu-24.04'`       | Runner platform for evaluation and build jobs.                                   |
+| `skip_nix_install`       | boolean |           `false`           | Skip Nix installation (useful on self-hosted runners where Nix is preinstalled). |
+| `oidc`                   | boolean |           `false`           | Enable automatic GitHub OIDC token exchange for Biscuit authorization.           |
+| `settings`               | string  |            `''`             | Line-delimited nixbuild.net settings (`key = value`).                            |
+| `tags`                   | string  |            `''`             | Line-delimited nixbuild.net tags (`key = value`).                                |
+| `pre_evaluation_script`  | string  |            `''`             | Bash script to execute before evaluating the flake.                              |
+| `pre_build_script`       | string  |            `''`             | Bash script to execute before each derivation build.                             |
+| `lfs`                    | boolean |           `false`           | Enable Git LFS checkout for the repository.                                      |
+| `nix_on_tmpfs`           | boolean |           `false`           | Put `/nix` on tmpfs on the runner for faster evaluation.                         |
+| `artifact_prefix`        | string  |            `''`             | Custom prefix for workflow artifacts.                                            |
+
+#### Outputs
+
+| Output    | Description                                                                                            |
+| :-------- | :----------------------------------------------------------------------------------------------------- |
+| `success` | String `'true'` if all builds succeeded, otherwise `'false'` (requires `ignore_build_failures: true`). |
+| `results` | JSON object mapping each build to its status and metadata.                                             |
+
+---
+
+## Method 2: Standard Action Setup
+
+Use `nixbuild/nixbuild-action` as an ordinary step in your jobs when you need
+custom Nix commands, non-Flake builds, or integration into existing workflows.
+
+### Workflow Example
+
+```yaml
+name: Custom Build
+on: [push, pull_request]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: nixbuild/nix-quick-install-action@v35
+
+      - name: Setup nixbuild.net
+        uses: nixbuild/nixbuild-action@v27
+        with:
+          nixbuild_token: ${{ secrets.nixbuild_token }}
+          generate_summary_for: "job"
+
+      - name: Run Nix builds
+        run: nix build
+```
+
+See [examples/standard-action/](examples/standard-action/) for a complete
+standalone example.
+
+### Standard Action Reference
+
+| Input                  | Required |       Default        | Description                                                                                                       |
+| :--------------------- | :------: | :------------------: | :---------------------------------------------------------------------------------------------------------------- |
+| `nixbuild_token`       | **Yes**  |          —           | Private auth token with `build` and `store` read/write permissions.                                               |
+| `generate_summary_for` |    No    |         `''`         | Set to `'job'` to generate a summary for the current job, or `'workflow'` for a combined summary across all jobs. |
+| `oidc`                 |    No    |       `false`        | Enable automatic GitHub OIDC token retrieval and exchange. Requires `id-token: write` permission.                 |
+| `settings`             |    No    |         `''`         | Line-delimited nixbuild.net settings (`key = value`).                                                             |
+| `tags`                 |    No    |         `''`         | Line-delimited custom tags (`key = value`).                                                                       |
+| `ssh_address`          |    No    | `'eu.nixbuild.net'`  | SSH endpoint address (for self-hosted enterprise deployments).                                                    |
+| `ssh_port`             |    No    |         `22`         | SSH port (for enterprise deployments).                                                                            |
+| `ssh_public_host_key`  |    No    | `'ssh-ed25519 ...'`  | Public host key (for enterprise deployments).                                                                     |
+| `http_api_host`        |    No    | `'api.nixbuild.net'` | HTTP API host (for enterprise deployments).                                                                       |
+| `http_api_port`        |    No    |        `443`         | HTTP API port (for enterprise deployments).                                                                       |
+| `http_api_scheme`      |    No    |      `'https'`       | HTTP API scheme (`http` or `https`).                                                                              |
+| `http_api_subpath`     |    No    |         `''`         | HTTP API URL subpath.                                                                                             |
+
+---
+
+## Features & Configuration
+
+### Build Summaries
+
+`nixbuild-action` can output a markdown summary table into GitHub Actions
+showing every derivation built, its status, CPU time consumed, and peak memory.
+
+- **Job summary:** Set `generate_summary_for: "job"` in the nixbuild-action step.
+- **Workflow summary:** Set `generate_summary_for: "workflow"` in the final job
+  of your workflow to aggregate builds across all preceding jobs.
 
 ![summary](examples/summary.png)
 
 ### nixbuild.net Settings
 
-Optionally, you can configure [nixbuild.net
-settings](https://docs.nixbuild.net/settings/) that you want your builds to
-use. You do this using the `settings` action input.
-
-The settings configured for this action is communicated to nixbuild.net through
-the [SSH environment](https://docs.nixbuild.net/settings/#ssh-environment).
-This means that any setting you set here will override your
-[account](https://docs.nixbuild.net/settings/#account) settings.
-
-If you want to disable the possibility to change any nixbuild.net settings
-through GitHub Actions, you can set the
-[settings-from-ssh-env](https://docs.nixbuild.net/settings/#settings-from-ssh-env)
-setting to `false`. You need to change this setting from within the [nixbuild.net
-shell](http://docs.nixbuild.net/nixbuild-shell/#configure-settings). If you do
-that, any nixbuild.net setting configured for the action will be **ignored**.
-Only settings configured for your nixbuild.net account will then be used.
-
-An example workflow that turns on the
-[reuse-build-timeouts](https://docs.nixbuild.net/settings/#reuse-build-timeouts)
-setting:
+Configure [nixbuild.net settings](https://docs.nixbuild.net/settings/)
+dynamically using the `settings` input. Settings specified here take precedence
+over account defaults:
 
 ```yaml
-name: Examples
-on: push
+- uses: nixbuild/nixbuild-action@v27
+  with:
+    nixbuild_token: ${{ secrets.nixbuild_token }}
+    settings: |
+      reuse-build-timeouts = true
+      max-cpu = 8
+```
+
+> [!NOTE]
+> Settings passed from GitHub Actions require
+> [settings-from-ssh-env](https://docs.nixbuild.net/settings/#settings-from-ssh-env)
+> to be enabled on your account (the default). If disabled via the
+> [nixbuild.net shell](https://docs.nixbuild.net/configuration/#settings),
+> action-level settings are ignored.
+
+### Custom and Automatic Tags
+
+You can attach tags to your builds for tracking, billing, or audit purposes:
+
+```yaml
+- uses: nixbuild/nixbuild-action@v27
+  with:
+    nixbuild_token: ${{ secrets.nixbuild_token }}
+    tags: |
+      environment = staging
+      team = platform
+```
+
+In addition to custom tags, `nixbuild-action` automatically tags all builds with
+GitHub Actions metadata: `GITHUB_REPOSITORY`, `GITHUB_SHA`, `GITHUB_REF`,
+`GITHUB_ACTOR`, `GITHUB_WORKFLOW`, `GITHUB_JOB`, `GITHUB_RUN_ID`,
+`GITHUB_RUN_NUMBER`, `GITHUB_RUN_ATTEMPT`, and a unique invocation ID.
+
+### GitHub OIDC Integration
+
+If you use
+[Biscuit authorization tokens](https://docs.nixbuild.net/access-control/) with
+OIDC policies, enable `oidc: true`. The action fetches an OIDC ID token from
+GitHub and exchanges it for a scoped nixbuild.net session token:
+
+```yaml
 jobs:
-  minimal:
+  build:
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write # Required for GitHub OIDC
+      contents: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: nixbuild/nix-quick-install-action@v35
       - uses: nixbuild/nixbuild-action@v27
         with:
           nixbuild_token: ${{ secrets.nixbuild_token }}
-          settings: |
-            reuse-build-timeouts = true
-      - run: nix build ...
+          oidc: true
+      - run: nix build
 ```
 
-### nixbuild.net Enterprise Deployments
+### Remote Store Building
 
-`nixbuild-action` can be used together with self-hosted enterprise deployments
-of nixbuild.net like this:
+For maximum build speed on ephemeral GitHub runners, use
+[remote store building](https://docs.nixbuild.net/remote-builds/#using-remote-stores).
+This instructs Nix to evaluate locally while streaming build inputs and
+instructions directly to nixbuild.net without downloading intermediate files to
+the GitHub runner.
+
+The [Reusable CI Workflow](#method-1-reusable-ci-workflow) uses remote store
+building automatically. In standard action setups, you can enable it by passing
+these flags to `nix build`:
+
+```bash
+$ nix build \
+  --print-build-logs \
+  --builders "" \
+  --max-jobs 2 \
+  --eval-store auto \
+  --store ssh-ng://nixbuild \
+  .#my-package
+```
+
+> [!TIP]
+> With remote store building, output binaries remain in the remote
+> nixbuild store. If your workflow requires the build artifact directly on the
+> runner (e.g. for packaging or deployment), fetch the output path explicitly.
+> Add `--json` to the `nix build` command above to get the path:
+>
+> ```bash
+> $ out=$(nix build --json ... .#my-package | jq -r '.[0].outputs.out')
+> $ nix copy --from ssh-ng://nixbuild "$out"
+> ```
+>
+> Pass the store path, not the flake reference: `nix copy --from ... .#my-package`
+> also downloads the whole derivation closure, which is much slower.
+>
+> See
+> [Retrieving Build Output from Remote Stores](https://docs.nixbuild.net/remote-builds/#retrieving-build-output-from-remote-stores).
+
+Caveats:
+
+- Remote store building only works with `nix build`, not `nix-build`.
+- The store URI must use `ssh-ng://`, not `ssh://`.
+- The flags above work around issues with
+  [IFD](https://docs.nixbuild.net/remote-builds/#ifd-builds-import-from-derivation)
+  and missing build logs.
+- Nix may print `don't know how to build these paths` when starting a remote
+  store build. This is harmless; see
+  [NixOS/nix#8052](https://github.com/NixOS/nix/issues/8052).
+
+### Self-Hosted Enterprise Deployments
+
+If your organization runs an on-premise or dedicated nixbuild.net Enterprise
+instance, configure the connection endpoints:
 
 ```yaml
-name: nixbuild.net Enterprise
-on: push
-jobs:
-  minimal:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: nixbuild/nix-quick-install-action@v35
-      - uses: nixbuild/nixbuild-action@v27
-        with:
-          nixbuild_token: ${{ secrets.nixbuild_token }}
-          ssh_address: <IP or domain name of your nixbuild.net server>
-          ssh_port: <SSH port>
-          ssh_public_host_key: 'ssh-ed25519 ...'
-          http_api_host: <IP or domain name of your nixbuild.net HTTP API>
-          http_api_port: <HTTP port>
-          http_api_scheme: <'http' or 'https'>
-          http_api_subpath: '/api/v1'
-      - run: nix build ...
+- uses: nixbuild/nixbuild-action@v27
+  with:
+    nixbuild_token: ${{ secrets.nixbuild_token }}
+    ssh_address: "nixbuild.internal.corp"
+    ssh_port: 22
+    ssh_public_host_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA..."
+    http_api_host: "nixbuild-api.internal.corp"
+    http_api_port: 443
+    http_api_scheme: "https"
 ```
 
-The CI workflow has the corresponding settings.
+The reusable CI workflow accepts the same parameters.
+
+---
+
+## Examples Directory
+
+Explore runnable examples in the [`examples/`](examples/) directory:
+
+- [**`examples/using-the-ci-workflow/`**](examples/using-the-ci-workflow/):
+  Multi-architecture Flake checks with intentional failure assertions, matching
+  [`.github/workflows/ci-example.yml`](.github/workflows/ci-example.yml).
+- [**`examples/standard-action/`**](examples/standard-action/): Self-contained
+  example using `nixbuild-action` as a step in a standard GitHub Actions job.
+- See the [**`examples/README.md`**](examples/README.md) for full details on
+  example project structures.
+
+---
+
+## Support & Feedback
+
+- **Issues & Contributions:** Open an issue or submit a pull request on the
+  [GitHub repository](https://github.com/nixbuild/nixbuild-action).
+- **Service Documentation:** Visit
+  [docs.nixbuild.net](https://docs.nixbuild.net).
+- **Customer Support:** Contact
+  [support@nixbuild.net](mailto:support@nixbuild.net).

@@ -1,0 +1,35 @@
+name: Standard Action Build
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  build:
+    name: Build & Test with nixbuild.net
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: nixbuild/nix-quick-install-action@v35
+
+      - name: Setup nixbuild.net
+        uses: nixbuild/nixbuild-action@v27
+        with:
+          nixbuild_token: ${{ secrets.nixbuild_token }}
+          generate_summary_for: 'job'
+          settings: |
+            reuse-build-timeouts = true
+          tags: |
+            environment = ci
+
+      - name: Build Flake output
+        run: nix build
+
+      - name: Run Flake checks
+        run: nix flake check

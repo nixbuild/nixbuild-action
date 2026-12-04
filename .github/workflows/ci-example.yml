@@ -1,5 +1,12 @@
 name: CI Workflow Example
 
+# This workflow serves two purposes:
+# 1. Automated Integration Test: Runs in this repository's CI pipeline on push/PR.
+# 2. Executable Example: Live demonstration of calling the reusable CI workflow
+#    against the example Flake in `examples/using-the-ci-workflow/`.
+#
+# See `examples/using-the-ci-workflow/README.md` for full documentation.
+
 on:
   pull_request:
   push:

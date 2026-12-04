@@ -1,0 +1,32 @@
+name: CI Workflow Example
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  checks:
+    uses: nixbuild/nixbuild-action/.github/workflows/ci-workflow.yml@v27
+    secrets:
+      nixbuild_token: ${{ secrets.nixbuild_token }}
+    with:
+      # All inputs are optional; see ci-workflow.yml for defaults.
+      flake: ./examples/using-the-ci-workflow
+      label_builds: '"\(.attr).\(.system)"'
+      filter_builds: '.top_attr == "checks"'
+      ignore_build_failures: true
+
+  results:
+    name: Verify results
+    runs-on: ubuntu-24.04
+    needs: checks
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify build results
+        run: |
+          diff \
+            <(jq . ./examples/using-the-ci-workflow/expected-result.json) \
+            <(echo '${{ needs.checks.outputs.results }}' | jq -S 'walk(if type == "object" then del(.startTime, .stopTime) else . end)')
