@@ -41,6 +41,12 @@ jobs:
       # a dependant job. Defaults to false.
       ignore_build_failures: true
 
+      # runs_on sets the runner for every job. eval_runs_on overrides it for
+      # the job that evaluates the flake, which can need much more memory than
+      # the build jobs when the flake is large.
+      runs_on: ubuntu-24.04
+      eval_runs_on: ubuntu-24.04
+
 
   # We create a job that depends on the the ci-workflow and verifies that the
   # build results are what we expected.
