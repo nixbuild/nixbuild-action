@@ -117,6 +117,16 @@ on:
         description: |
           The GitHub Actions runner to use.
 
+      eval_runs_on:
+        type: string
+        default: ''
+        required: false
+        description: |
+          The GitHub Actions runner to use for the job that evaluates the flake
+          and finds the builds. Evaluating the whole flake can need far more
+          memory than a build job, which evaluates a single attribute. If
+          empty, `runs_on` is used.
+
       filter_builds:
         type: string
         required: false
@@ -295,7 +305,7 @@ jobs:
 
   eval-flake:
     name: "Evaluate flake"
-    runs-on: ${{inputs.runs_on}}
+    runs-on: ${{ inputs.eval_runs_on || inputs.runs_on }}
     outputs:
       builds: ${{ steps.find-builds.outputs.builds }}
       artifact_prefix: ${{ steps.find-builds.outputs.artifact_prefix }}

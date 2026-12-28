@@ -240,7 +240,8 @@ working example.
 | `nix_version`            | string  |         `'2.34.9'`          | Version of Nix to install via `nix-quick-install-action`.                        |
 | `nix_conf`               | string  |            `''`             | Extra Nix configuration appended to `nix.conf`.                                  |
 | `nix_args`               | string  |            `''`             | Extra command-line arguments passed to `nix flake show` and `nix build`.         |
-| `runs_on`                | string  |      `'ubuntu-24.04'`       | Runner platform for evaluation and build jobs.                                   |
+| `runs_on`                | string  |      `'ubuntu-24.04'`       | Runner platform for the build and summary jobs, and for evaluation unless `eval_runs_on` is set. |
+| `eval_runs_on`           | string  |            `''`             | Runner platform for the evaluation job. If empty, `runs_on` is used.             |
 | `skip_nix_install`       | boolean |           `false`           | Skip Nix installation (useful on self-hosted runners where Nix is preinstalled). |
 | `oidc`                   | boolean |           `false`           | Enable automatic GitHub OIDC token exchange for Biscuit authorization.           |
 | `settings`               | string  |            `''`             | Line-delimited nixbuild.net settings (`key = value`).                            |
